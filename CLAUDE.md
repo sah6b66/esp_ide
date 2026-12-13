@@ -1,73 +1,78 @@
-# ESP32 开发环境（ESP-IDF v5.5 + xtensa-esp-elf + OpenOCD）
+# ESP32 开发环境（ESP-IDF v5.5.6 + EIM + xtensa-esp-elf）
 
 本目录是 ESP32（重点 **ESP32-S3**）全流程软件开发工具链宿主，位于 `D:\ELE\tools\esp_ide`。
-ESP-IDF v5.5.6 源码在 `esp-idf/`，工具链/Python venv 在 `tools/`（均不入 git，由 `setup.sh` 安装）。
+由乐鑫官方安装器 **EIM** 装成"版本自包含"布局：`v5.5.6/esp-idf/` 内含 IDF 源码、全部工具链
+（xtensa-esp-elf 14.2 / cmake 3.30 / ninja / openocd / ccache）和独立 Python venv，整体可搬迁，不入 git。
 
-## 新环境初始化（幂等，可重复运行）
+## 新环境初始化（幂等）
 
 ```bash
-bash setup.sh     # 克隆 IDF(gh-proxy) → 装 esp32s3 工具链(dl.espressif.com) → 冒烟验证
+bash setup.sh        # EIM 下载安装（官方中国镜像+NO_PROXY）→ 生成 idf-cmd.bat → 冒烟验证
 ```
 
-## 环境激活（每个新终端一次）
+## ⚠️ 两条铁律（本机实测）
+
+1. **idf.py 必须经 `bin/idf.sh` 或 `bin/idf-cmd.bat` 执行**——git-bash 的 MSYS2 运行时会给子进程
+   注入 `MSYSTEM=UCRT64`，idf.py 检测到即打警告退出（`env -u` 无效，注入发生在进程创建层）。
+   bat 里 `set "MSYSTEM="` 清除后一切正常。
+2. **凡走 EIM/pip/下载类工具，前置 `NO_PROXY='*'`**——本机系统代理 127.0.0.1:7897 会被这些
+   工具读取并劫持请求（表现为 "error sending request"）。
+
+## 全流程命令
 
 ```bash
-source /d/ELE/tools/esp_ide/bin/env.sh    # 激活后 idf.py / xtensa-esp-elf-gcc / openocd 直接可用
-```
-
-一次性执行（不想 source 时，每次多 ~2s 激活开销）：
-
-```bash
+# 编译（在工程目录下；Agent 首选）
+bash /d/ELE/tools/esp_ide/bin/idf.sh set-target esp32s3
 bash /d/ELE/tools/esp_ide/bin/idf.sh build
-```
 
-## 全流程命令（在工程目录下）
+# 交互式终端（可用 gcc/gdb/openocd 直接调用，但不能跑 idf.py）
+source /d/ELE/tools/esp_ide/bin/env.sh
 
-```bash
-idf.py set-target esp32s3              # 设定目标芯片（首次）
-idf.py menuconfig                       # 交互配置（Agent 场景优先改 sdkconfig.defaults 后重 build）
-idf.py build                            # 编译（产物: build/<工程>.bin + bootloader + 分区表）
-idf.py -p COM7 flash                    # 烧录（端口用 设备管理器 或 idf.py 可自动探测）
-idf.py -p COM7 monitor                  # 串口监视（Ctrl+] 退出）
-idf.py -p COM7 flash monitor            # 烧录并监视
-idf.py -p COM7 erase-flash              # 全片擦除
+# 烧录 / 监视 / 擦除（端口在设备管理器确认，S3 内置 USB CDC 一般是 COMx）
+bash /d/ELE/tools/esp_ide/bin/idf.sh -p COM7 flash
+bash /d/ELE/tools/esp_ide/bin/idf.sh -p COM7 monitor      # Ctrl+] 退出
+bash /d/ELE/tools/esp_ide/bin/idf.sh -p COM7 erase-flash
 
-# 调试（二选一）
-idf.py -p COM7 gdb                      # 方式A: idf.py 托管 openocd + gdb（TUI）
-openocd -f board/esp32s3-builtin.cfg    # 方式B: 手动起 gdbserver，另开 xtensa-esp32s3-elf-gdb
-                                       #   S3 内置 USB-JTAG 免探针；外接 ESP-Prog 用 jtag.cfg
+# 调试（S3 内置 USB-JTAG 免探针；外接 ESP-Prog 用 jtag 配置）
+bash /d/ELE/tools/esp_ide/bin/idf.sh -p COM7 gdb           # idf.py 托管 openocd+gdb
+source /d/ELE/tools/esp_ide/bin/env.sh && openocd -f board/esp32s3-builtin.cfg
+
+# 配置：Agent 优先改 sdkconfig.defaults 后重 build；menuconfig 需交互终端
+bash /d/ELE/tools/esp_ide/bin/idf.sh menuconfig
 ```
 
 ## 新建工程
 
 ```bash
-idf.py create-project -p <路径> <工程名>          # 空白骨架
-cp -r $IDF_PATH/examples/get-started/hello_world <目标路径>   # 从官方示例起步
+bash /d/ELE/tools/esp_ide/bin/idf.sh create-project -p <路径> <工程名>
+cp -r /d/ELE/tools/esp_ide/v5.5.6/esp-idf/examples/get-started/hello_world <目标路径>
 ```
 
-工程目录标准产物：`main/`（应用代码）、`CMakeLists.txt`、`sdkconfig`（生成）、`sdkconfig.defaults`（入 git 的配置基线）、`build/`（不入 git）。
+标准产物：`main/`、`CMakeLists.txt`、`sdkconfig.defaults`（入 git）；`build/`、`sdkconfig`（不入 git）。
 
-## 工具清单（实际位置）
+## 目录清单
 
-| 工具 | 路径（相对本目录） |
+| 项 | 路径（相对本目录） |
 | --- | --- |
-| ESP-IDF v5.5.6 框架源码 | `esp-idf/` |
-| xtensa-esp-elf GCC（含 gdb） | `tools/tools/xtensa-esp-elf/` |
-| OpenOCD（esp32 版，调试） | `tools/tools/openocd-esp32/` |
-| IDF Python venv（esptool/idf.py） | `tools/python_env/` |
-| 环境激活 | `bin/env.sh`（git-bash）/ `bin/idf.sh`（一次性包装） |
-| 冒烟验证 | `verify/smoke.sh`（编译 esp32s3 hello_world） |
+| IDF v5.5.6 + 工具链 + venv（自包含） | `v5.5.6/esp-idf/`（工具在 `tools/` 子目录，venv 在 `tools/python/880a203/venv`） |
+| EIM 安装器 | `tools/downloads/eim-cli-windows-x64.exe`（v0.23.4） |
+| 激活脚本（EIM 生成，权威环境源） | `bin/activate.ps1` |
+| cmd 包装（idf.py 唯一正确入口） | `bin/idf-cmd.bat` / `bin/idf.sh` |
+| git-bash 交互激活 | `bin/env.sh` |
+| 冒烟验证 | `verify/smoke.sh`（编译 esp32s3 hello_world，已 PASS） |
 
 ## 增加其他目标芯片
 
 ```bash
-export IDF_TOOLS_PATH=D:/ELE/tools/esp_ide/tools
-cd esp-idf && cmd //c "install.bat esp32 esp32c3"   # 按需：esp32/esp32c3/esp32c6/esp32p4(RISC-V)...
+export NO_PROXY='*' && ./tools/downloads/eim-cli-windows-x64.exe fix \
+  --path "D:\\ELE\\tools\\esp_ide\\v5.5.6\\esp-idf" --tool-install-folder-name tools \
+  --tool-download-folder-name downloads -m https://dl.espressif.cn/github_assets \
+  --pypi-mirror https://mirrors.aliyun.com/pypi/simple -n true
+#（fix 默认全量工具；RISC-V 目标 esp32c3/c6/p4 会自动补 riscv32-esp-elf——本已装）
 ```
 
-## 本机注意事项
+## 网络要点（装/更新时）
 
-- GitHub 一律走 `https://gh-proxy.com/` 前缀（IDF 子模块已配 git url 重写）
-- pip 用阿里云镜像（setup.sh 已注入 PIP_INDEX_URL）
-- 路径不含中文/空格；ESP32-S3 烧录端口在设备管理器确认（内置 USB CDC 一般是 COMx）
-- 框架选型参考：`乐鑫软件开发框架对比_含支持芯片.csv`（ADF/DL/SR/Matter 等均以 IDF 为底座，按需作组件引入）
+- IDF git：`git.espressif.com.cn`（官方中国镜像）；工具链：`dl.espressif.cn/github_assets`；
+  pip：阿里云；EIM 本体：gh-proxy。EIM 的 bookkeeping 记录在 `tools/eim_idf.json`。
+- 框架选型参考：`乐鑫软件开发框架对比_含支持芯片.csv`（ADF/DL/SR/Matter 等均以 IDF 为底座）。

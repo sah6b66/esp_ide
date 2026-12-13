@@ -1,5 +1,6 @@
+v*/
 esp-idf/
 tools/
-downloads/
 temp/
 *.log
+eim-config.toml
