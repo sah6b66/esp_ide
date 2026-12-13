@@ -1,0 +1,5 @@
+esp-idf/
+tools/
+downloads/
+temp/
+*.log
