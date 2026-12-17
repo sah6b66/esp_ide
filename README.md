@@ -15,8 +15,16 @@ bash <目录>/esp_ide/setup.sh          # 幂等：装过即跳过；强制重�
 ```
 
 `setup.sh` 做四件事：下载 EIM 安装器 → 安装 ESP-IDF v5.5.6 + 全部工具链 + Python venv
-（官方中国镜像 + pypi 阿里云镜像）→ 从 EIM 激活脚本生成 `bin/idf-cmd.bat` → 跑
-`verify/smoke.sh` 冒烟（编译 esp32s3 hello_world）。
+（官方中国镜像 + pypi 阿里云镜像，并用 `--activation-script-path-override` 把 EIM 的激活
+profile 直接生成到 `bin/`）→ 从激活脚本生成 `bin/idf-cmd.bat` → 跑 `verify/smoke.sh`
+冒烟（编译 esp32s3 hello_world）。
+
+**自举保障**（曾在另一台机器上翻过车的点，均已闭环）：
+- EIM 默认把激活 profile 写到 `C:\Espressif\tools`，与安装目录无关——必须用
+  `--activation-script-path-override` 指到本仓库 `bin/`，否则全新机器上收割不到；
+- EIM 的 bookkeeping（`tools/eim_idf.json`，记录激活脚本位置、供 `eim run` 使用）由
+  `--esp-idf-json-path` 落在本仓库，不依赖 `C:\Espressif`；
+- EIM 安装器下载：优先本工作空间的分段下载器，缺失时自动退回 `curl`。
 
 前置条件：Windows + git-bash、可用网络（中国大陆环境已适配镜像与代理）。
 装完后 **`verify/smoke.sh` 输出 PASS 即环境可用**。

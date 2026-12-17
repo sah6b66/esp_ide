@@ -18,6 +18,8 @@ EIM_EXE="$ROOT/tools/downloads/eim-cli-windows-x64.exe"
 #  3. 工具链走 dl.espressif.cn/github_assets；pip 走阿里云
 #  4. -i 必须带 v 前缀；工具目录相对 --path(IDF 目录) 解析
 #  5. git-bash 的 MSYSTEM 会让 idf.py 直接退出 → 一律经 bin/idf-cmd.bat 执行
+#  6. 激活 profile 必须用 --activation-script-path-override 指到 $ROOT/bin，否则 EIM 写到
+#     默认的 C:\Espressif\tools（本机曾因此靠残留文件才收割成功——新机器会直接失败）
 export NO_PROXY='*' no_proxy='*'
 
 log() { echo "[esp_ide setup] $*"; }
@@ -46,6 +48,7 @@ else
     # install 若因工具阶段失败（目录非空等），用 fix 续装
     "$EIM_EXE" install -p "$ROOT" -i "$IDF_VERSION" -t "$TARGETS" -n true \
         --esp-idf-json-path "$(cygpath -w "$ROOT/tools")" \
+        --activation-script-path-override "$(cygpath -w "$ROOT/bin")" \
         --idf-mirror "https://git.espressif.com.cn" \
         -m "https://dl.espressif.cn/github_assets" \
         --pypi-mirror "https://mirrors.aliyun.com/pypi/simple" \
@@ -58,27 +61,29 @@ else
     fi
     "$EIM_EXE" fix --path "$(cygpath -w "$IDF_DIR")" \
         --tool-install-folder-name tools --tool-download-folder-name downloads \
+        --activation-script-path-override "$(cygpath -w "$ROOT/bin")" \
         -m "https://dl.espressif.cn/github_assets" \
         --pypi-mirror "https://mirrors.aliyun.com/pypi/simple" \
         -n true --do-not-track true -v | tee "$ROOT/temp/eim-fix.log" | tail -3
 fi
 
-# ---------- 3. 收割激活脚本 ----------
-ACT_SRC="$USERPROFILE/AppData/Local/eim"   # 占位；实际从 C:\Espressif\tools 或已存在文件取
-log "生成 bin/idf-cmd.bat（从 activate.ps1 收割环境）..."
+# ---------- 3. 激活脚本就位 + 生成 idf-cmd.bat ----------
+# EIM 已由 --activation-script-path-override 把 profile 写进 bin/（Microsoft.*.PowerShell_profile.ps1）。
+# 归一化成 bin/activate.ps1（幂等）；找不到时再兜底扫一次默认目录（供旧布局机器使用）
+log "生成 bin/activate.ps1 与 bin/idf-cmd.bat ..."
 python -I - "$ROOT" <<'EOF'
 import subprocess, sys, os, glob, io
 root = sys.argv[1]
-# 优先用已收割的 activate.ps1；否则找 EIM 生成的（C:\Espressif\tools 或本仓库）
-cands = [os.path.join(root, 'bin', 'activate.ps1')] + \
-        glob.glob(r'C:\Espressif\tools\Microsoft.*.PowerShell_profile.ps1')
-ps1 = next((c for c in cands if os.path.isfile(c)), None)
-if not ps1:
-    sys.exit('activate.ps1 not found')
-if not os.path.isfile(os.path.join(root, 'bin', 'activate.ps1')):
-    import shutil; shutil.copy(ps1, os.path.join(root, 'bin', 'activate.ps1'))
+act = os.path.join(root, 'bin', 'activate.ps1')
+if not os.path.isfile(act):
+    cands = glob.glob(os.path.join(root, 'bin', 'Microsoft.*.PowerShell_profile.ps1')) + \
+            glob.glob(os.path.join(root, 'v*', 'esp-idf', 'Microsoft.*.PowerShell_profile.ps1')) + \
+            glob.glob(r'C:\Espressif\tools\Microsoft.*.PowerShell_profile.ps1')
+    if not cands:
+        sys.exit('EIM 未生成激活 profile（bin/ 与 C:\Espressif\tools 均无）——请查看 temp/eim-install.log')
+    import shutil; shutil.copy(cands[0], act)
 out = subprocess.run(['powershell','-NoProfile','-ExecutionPolicy','Bypass','-File',
-    os.path.join(root, 'bin', 'activate.ps1'),'-e'], capture_output=True, text=True).stdout
+    act, '-e'], capture_output=True, text=True).stdout
 pairs, path_val = [], None
 for line in out.splitlines():
     if '=' not in line: continue

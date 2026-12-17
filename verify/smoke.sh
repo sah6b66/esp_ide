@@ -14,7 +14,7 @@ python --version 2>/dev/null || python3 --version
 echo "IDF_PATH=$IDF_PATH"
 echo "IDF_PYTHON_ENV_PATH=$IDF_PYTHON_ENV_PATH"
 
-echo "== 2/4 idf.py 可用性（经 cmd/bat，规避 MSYS 限制）=="
+echo "== 2/4 eim run / idf.py 可用性（经 cmd/bat，规避 MSYSTEM 限制）=="
 ESP_IDF="$(cd "$ESP_ROOT/bin" && pwd)/idf.sh"
 bash "$ESP_IDF" --version
 

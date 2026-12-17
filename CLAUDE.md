@@ -77,5 +77,8 @@ export NO_PROXY='*' && ./tools/downloads/eim-cli-windows-x64.exe fix \
 ## 网络要点（装/更新时）
 
 - IDF git：`git.espressif.com.cn`（官方中国镜像）；工具链：`dl.espressif.cn/github_assets`；
-  pip：阿里云；EIM 本体：gh-proxy。EIM 的 bookkeeping 记录在 `tools/eim_idf.json`。
+  pip：阿里云；EIM 本体：gh-proxy。
+- EIM 的 bookkeeping 在 `tools/eim_idf.json`：`run` 子命令靠其中的 `activationScript` 字段找
+  激活脚本（EIM 安装时写入）。**EIM 默认把激活 profile 写到 `C:\Espressif\tools`**——setup.sh
+  已用 `--activation-script-path-override` 把它生成到 `bin/`，新机器可自举。
 - 框架选型参考：`乐鑫软件开发框架对比_含支持芯片.csv`（ADF/DL/SR/Matter 等均以 IDF 为底座）。
