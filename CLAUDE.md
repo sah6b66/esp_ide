@@ -10,13 +10,16 @@
 bash setup.sh        # EIM 下载安装（官方中国镜像+NO_PROXY）→ 生成 idf-cmd.bat → 冒烟验证
 ```
 
-## ⚠️ 两条铁律（本机实测）
+## ⚠️ 三条铁律（本机实测）
 
 1. **idf.py 必须经 `bin/idf.sh` 或 `bin/idf-cmd.bat` 执行**——git-bash 的 MSYS2 运行时会给子进程
    注入 `MSYSTEM=UCRT64`，idf.py 检测到即打警告退出（`env -u` 无效，注入发生在进程创建层）。
    bat 里 `set "MSYSTEM="` 清除后一切正常。
 2. **凡走 EIM/pip/下载类工具，前置 `NO_PROXY='*'`**——本机系统代理 127.0.0.1:7897 会被这些
    工具读取并劫持请求（表现为 "error sending request"）。
+3. **ESP32-S3 八线 PSRAM 启动即崩（死在 "Multicore app"）→ 先查 Flash 模式**：DIO+Octal 组合
+   在部分板（早期 v0.2 硅，实测 xinlucity N16R8）必崩，改 `CONFIG_ESPTOOLPY_FLASHMODE_QIO=y`
+   即愈（详见 workspace/ESP32-S3-N16R8/docs/ESP32-S3-N16R8-使用经验总结.md §2.1）。
 
 ## 全流程命令
 

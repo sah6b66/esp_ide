@@ -24,11 +24,17 @@ log() { echo "[esp_ide setup] $*"; }
 
 # ---------- 1. EIM 安装器 ----------
 if [ ! -s "$EIM_EXE" ]; then
-    log "下载 EIM CLI（经 gh-proxy）..."
     mkdir -p "$(dirname "$EIM_EXE")"
-    bash /d/ELE/tools/stm32_ide/bin/pfetch.sh \
-        "https://gh-proxy.com/https://github.com/espressif/idf-im-ui/releases/download/v0.23.4/eim-cli-windows-x64.exe" \
-        "$EIM_EXE"
+    EIM_URL="https://gh-proxy.com/https://github.com/espressif/idf-im-ui/releases/download/v0.23.4/eim-cli-windows-x64.exe"
+    # 首选本工作空间的分段下载器（12 段并行+断点续传）；单独克隆本仓库到其它 PC 时没有它，
+    # 退回 curl（EIM 本体约 20MB，一般网络可直下）
+    if [ -x /d/ELE/tools/stm32_ide/bin/pfetch.sh ]; then
+        log "下载 EIM CLI（pfetch 并行）..."
+        bash /d/ELE/tools/stm32_ide/bin/pfetch.sh "$EIM_URL" "$EIM_EXE"
+    else
+        log "下载 EIM CLI（curl）..."
+        curl -fL --retry 3 --connect-timeout 30 -o "$EIM_EXE" "$EIM_URL"
+    fi
 fi
 
 # ---------- 2. 安装 IDF + 工具链 ----------

@@ -4,3 +4,5 @@ tools/
 temp/
 *.log
 eim-config.toml
+bin/activate.ps1      # EIM 生成的环境源（新机器由 setup.sh 重新生成）
+bin/idf-cmd.bat       # 生成物：内含本机绝对路径
